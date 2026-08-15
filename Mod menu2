@@ -1,0 +1,573 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+
+--// SETTINGS
+local NORMAL_SPEED = 16
+local HALF_SPEED = 50
+local MAX_SPEED = 100
+
+local noclip = false
+local infiniteJump = false
+
+local noclipConnection
+local jumpConnection
+
+local function getCharacter()
+	return Player.Character or Player.CharacterAdded:Wait()
+end
+
+local function getHumanoid()
+	return getCharacter():WaitForChild("Humanoid")
+end
+
+--==================================================
+-- GUI
+--==================================================
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "TuruCik"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = Player:WaitForChild("PlayerGui")
+
+--==================================================
+-- MAIN MENU
+--==================================================
+
+local frame = Instance.new("Frame")
+frame.Name = "Main"
+frame.Size = UDim2.fromOffset(250, 310)
+frame.Position = UDim2.new(0, 25, 0.5, -155)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+frame.BorderSizePixel = 0
+frame.Visible = true
+frame.Active = true
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 15)
+corner.Parent = frame
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(80, 80, 90)
+stroke.Thickness = 1
+stroke.Parent = frame
+
+--==================================================
+-- TITLE
+--==================================================
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -60, 0, 45)
+title.Position = UDim2.fromOffset(12, 5)
+title.BackgroundTransparency = 1
+title.Text = "TURU CIK"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextSize = 25
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = frame
+
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1, -20, 0, 20)
+subtitle.Position = UDim2.fromOffset(12, 42)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "Movement"
+subtitle.TextColor3 = Color3.fromRGB(150, 150, 160)
+subtitle.TextSize = 13
+subtitle.Font = Enum.Font.Gotham
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.Parent = frame
+
+--==================================================
+-- CLOSE BUTTON
+--==================================================
+
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "Close"
+closeButton.Size = UDim2.fromOffset(32, 32)
+closeButton.Position = UDim2.new(1, -42, 0, 10)
+closeButton.BackgroundColor3 = Color3.fromRGB(45, 45, 52)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.TextSize = 16
+closeButton.Font = Enum.Font.GothamBold
+closeButton.BorderSizePixel = 0
+closeButton.Parent = frame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 8)
+closeCorner.Parent = closeButton
+
+--==================================================
+-- SMALL Z BUTTON
+--==================================================
+
+local openButton = Instance.new("TextButton")
+openButton.Name = "OpenButton"
+openButton.Size = UDim2.fromOffset(50, 50)
+openButton.Position = UDim2.new(0, 25, 0.5, -25)
+openButton.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+openButton.Text = "Z"
+openButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+openButton.TextSize = 22
+openButton.Font = Enum.Font.GothamBold
+openButton.BorderSizePixel = 0
+openButton.Visible = false
+openButton.Active = false
+openButton.Parent = gui
+
+local openCorner = Instance.new("UICorner")
+openCorner.CornerRadius = UDim.new(1, 0)
+openCorner.Parent = openButton
+
+local openStroke = Instance.new("UIStroke")
+openStroke.Color = Color3.fromRGB(80, 80, 90)
+openStroke.Thickness = 1
+openStroke.Parent = openButton
+
+--==================================================
+-- BUTTON FUNCTION
+--==================================================
+
+local function createButton(text, y)
+
+	local button = Instance.new("TextButton")
+
+	button.Size = UDim2.new(1, -30, 0, 45)
+	button.Position = UDim2.fromOffset(15, y)
+	button.BackgroundColor3 = Color3.fromRGB(35, 35, 43)
+	button.BorderSizePixel = 0
+	button.Text = text
+	button.TextColor3 = Color3.fromRGB(235, 235, 240)
+	button.TextSize = 15
+	button.Font = Enum.Font.GothamMedium
+	button.AutoButtonColor = false
+	button.Parent = frame
+
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 10)
+	c.Parent = button
+
+	button.MouseEnter:Connect(function()
+		button.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+	end)
+
+	button.MouseLeave:Connect(function()
+		button.BackgroundColor3 = Color3.fromRGB(35, 35, 43)
+	end)
+
+	return button
+end
+
+--==================================================
+-- NOCLIP
+--==================================================
+
+local noclipButton = createButton("Noclip        OFF", 75)
+
+--==================================================
+-- SPEED SLIDER
+--==================================================
+
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(1, -30, 0, 25)
+speedLabel.Position = UDim2.fromOffset(15, 130)
+speedLabel.BackgroundTransparency = 1
+speedLabel.Text = "Speed  •  Normal"
+speedLabel.TextColor3 = Color3.fromRGB(235, 235, 240)
+speedLabel.TextSize = 15
+speedLabel.Font = Enum.Font.GothamMedium
+speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+speedLabel.Parent = frame
+
+local slider = Instance.new("Frame")
+slider.Size = UDim2.new(1, -30, 0, 35)
+slider.Position = UDim2.fromOffset(15, 155)
+slider.BackgroundColor3 = Color3.fromRGB(35, 35, 43)
+slider.BorderSizePixel = 0
+slider.Parent = frame
+
+local sliderCorner = Instance.new("UICorner")
+sliderCorner.CornerRadius = UDim.new(0, 10)
+sliderCorner.Parent = slider
+
+local bar = Instance.new("Frame")
+bar.Size = UDim2.new(1, -30, 0, 5)
+bar.Position = UDim2.new(0, 15, 0.5, -2)
+bar.BackgroundColor3 = Color3.fromRGB(90, 90, 100)
+bar.BorderSizePixel = 0
+bar.Parent = slider
+
+local barCorner = Instance.new("UICorner")
+barCorner.CornerRadius = UDim.new(1, 0)
+barCorner.Parent = bar
+
+for _, x in ipairs({6, 96, 186}) do
+
+	local point = Instance.new("Frame")
+	point.Size = UDim2.fromOffset(8, 8)
+	point.Position = UDim2.new(0, x + 5, 0.5, -4)
+	point.BackgroundColor3 = Color3.fromRGB(180, 180, 190)
+	point.BorderSizePixel = 0
+	point.Parent = slider
+
+	local pointCorner = Instance.new("UICorner")
+	pointCorner.CornerRadius = UDim.new(1, 0)
+	pointCorner.Parent = point
+end
+
+local knob = Instance.new("TextButton")
+knob.Name = "Knob"
+knob.Size = UDim2.fromOffset(18, 18)
+knob.Position = UDim2.new(0, 6, 0.5, -9)
+knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+knob.Text = ""
+knob.BorderSizePixel = 0
+knob.AutoButtonColor = false
+knob.Parent = slider
+
+local knobCorner = Instance.new("UICorner")
+knobCorner.CornerRadius = UDim.new(1, 0)
+knobCorner.Parent = knob
+
+local speedPositions = {
+	[1] = 6,
+	[2] = 96,
+	[3] = 186
+}
+
+local speedValues = {
+	[1] = NORMAL_SPEED,
+	[2] = HALF_SPEED,
+	[3] = MAX_SPEED
+}
+
+local speedNames = {
+	[1] = "Normal",
+	[2] = "50%",
+	[3] = "100%"
+}
+
+local currentPosition = 1
+
+local function setSpeedPosition(position)
+
+	position = math.clamp(position, 1, 3)
+	currentPosition = position
+
+	local speed = speedValues[position]
+	local humanoid = getHumanoid()
+
+	if humanoid then
+		humanoid.WalkSpeed = speed
+	end
+
+	knob.Position = UDim2.new(
+		0,
+		speedPositions[position],
+		0.5,
+		-9
+	)
+
+	speedLabel.Text =
+		"Speed  •  " .. speedNames[position]
+end
+
+local function getClosestPosition(x)
+
+	local closest = 1
+	local smallestDistance = math.huge
+
+	for i = 1, 3 do
+
+		local distance =
+			math.abs(x - speedPositions[i])
+
+		if distance < smallestDistance then
+			smallestDistance = distance
+			closest = i
+		end
+
+	end
+
+	return closest
+end
+
+slider.InputBegan:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		local x =
+			input.Position.X - slider.AbsolutePosition.X
+
+		setSpeedPosition(getClosestPosition(x))
+	end
+end)
+
+local draggingSpeed = false
+
+knob.InputBegan:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		draggingSpeed = true
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		draggingSpeed = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+
+	if not draggingSpeed then
+		return
+	end
+
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement
+		and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+
+	local x =
+		input.Position.X
+		- slider.AbsolutePosition.X
+		- knob.AbsoluteSize.X / 2
+
+	x = math.clamp(
+		x,
+		speedPositions[1],
+		speedPositions[3]
+	)
+
+	knob.Position = UDim2.new(
+		0,
+		x,
+		0.5,
+		-9
+	)
+end)
+
+setSpeedPosition(1)
+
+--==================================================
+-- INFINITE JUMP
+--==================================================
+
+local jumpButton =
+	createButton("Infinite Jump  OFF", 205)
+
+--==================================================
+-- NOCLIP FUNCTION
+--==================================================
+
+local function setNoclip(state)
+
+	noclip = state
+
+	if noclipConnection then
+		noclipConnection:Disconnect()
+		noclipConnection = nil
+	end
+
+	if not noclip then
+
+		local character = Player.Character
+
+		if character then
+			for _, part in ipairs(character:GetDescendants()) do
+
+				if part:IsA("BasePart") then
+					part.CanCollide = true
+				end
+
+			end
+		end
+
+		return
+	end
+
+	noclipConnection =
+		RunService.Stepped:Connect(function()
+
+			local character = Player.Character
+
+			if not character then
+				return
+			end
+
+			for _, part in ipairs(character:GetDescendants()) do
+
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+				end
+
+			end
+		end)
+end
+
+--==================================================
+-- INFINITE JUMP FUNCTION
+--==================================================
+
+local function setInfiniteJump(state)
+
+	infiniteJump = state
+
+	if jumpConnection then
+		jumpConnection:Disconnect()
+		jumpConnection = nil
+	end
+
+	if infiniteJump then
+
+		jumpConnection =
+			UserInputService.JumpRequest:Connect(function()
+
+				local humanoid = getHumanoid()
+
+				if humanoid then
+					humanoid:ChangeState(
+						Enum.HumanoidStateType.Jumping
+					)
+				end
+
+			end)
+	end
+end
+
+--==================================================
+-- BUTTONS
+--==================================================
+
+noclipButton.MouseButton1Click:Connect(function()
+
+	setNoclip(not noclip)
+
+	noclipButton.Text =
+		"Noclip        " ..
+		(noclip and "ON" or "OFF")
+end)
+
+jumpButton.MouseButton1Click:Connect(function()
+
+	setInfiniteJump(not infiniteJump)
+
+	jumpButton.Text =
+		"Infinite Jump  " ..
+		(infiniteJump and "ON" or "OFF")
+end)
+
+--==================================================
+-- CLOSE / OPEN
+--==================================================
+
+local function openMenu()
+
+	frame.Visible = true
+	frame.Active = true
+
+	openButton.Visible = false
+	openButton.Active = false
+end
+
+local function closeMenu()
+
+	frame.Visible = false
+	frame.Active = false
+
+	openButton.Visible = true
+	openButton.Active = true
+end
+
+closeButton.MouseButton1Click:Connect(function()
+	closeMenu()
+end)
+
+openButton.MouseButton1Click:Connect(function()
+	openMenu()
+end)
+
+--==================================================
+-- DRAG Z BUTTON
+--==================================================
+
+local dragging = false
+local dragStart
+local startPosition
+
+openButton.InputBegan:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		dragging = true
+		dragStart = input.Position
+		startPosition = openButton.Position
+	end
+end)
+
+openButton.InputEnded:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		dragging = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+
+	if not dragging then
+		return
+	end
+
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement
+		and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+
+	local delta = input.Position - dragStart
+
+	openButton.Position = UDim2.new(
+		startPosition.X.Scale,
+		startPosition.X.Offset + delta.X,
+		startPosition.Y.Scale,
+		startPosition.Y.Offset + delta.Y
+	)
+end)
+
+--==================================================
+-- RESPAWN
+--==================================================
+
+Player.CharacterAdded:Connect(function(character)
+
+	local humanoid =
+		character:WaitForChild("Humanoid")
+
+	humanoid.WalkSpeed = NORMAL_SPEED
+
+	setSpeedPosition(1)
+
+	if noclip then
+		task.wait(0.5)
+		setNoclip(true)
+	end
+
+	if infiniteJump then
+		setInfiniteJump(true)
+	end
+end)
